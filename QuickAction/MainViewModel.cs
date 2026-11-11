@@ -61,7 +61,7 @@ public sealed class MainViewModel : Observable
             {
                 await GroupLauncher.RunAsync(item.Copy().Steps!,async app=>
                 {
-                    if(!LaunchBuilder.IsInstalledApp(app.Path) && !File.Exists(Environment.ExpandEnvironmentVariables(app.Path))) throw new FileNotFoundException("Không tìm thấy chương trình: "+app.Name);
+                    if(!LaunchBuilder.IsInstalledApp(app.Path) && !File.Exists(Environment.ExpandEnvironmentVariables(app.Path))) throw new FileNotFoundException(string.Format(L10n.T("Không tìm thấy chương trình: {0}"),app.Name));
                     var launch=LaunchBuilder.Build(app,Environment.SystemDirectory);
                     if(!Directory.Exists(launch.WorkingDirectory)) throw new DirectoryNotFoundException(launch.WorkingDirectory);
                     var child=await Task.Run(()=>Process.Start(LaunchBuilder.StartInfo(launch)));

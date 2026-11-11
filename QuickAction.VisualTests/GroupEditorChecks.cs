@@ -91,9 +91,23 @@ internal static class GroupEditorChecks
             var updated=new RenderTargetBitmap((int)window.ActualWidth,(int)window.ActualHeight,96,96,PixelFormats.Pbgra32); updated.Render(window);
             var updatedEncoder=new PngBitmapEncoder(); updatedEncoder.Frames.Add(BitmapFrame.Create(updated));
             using(var file=File.Create("output/groups/group-details.png")) updatedEncoder.Save(file);
+            ((TextBox)typeof(GroupEditor).GetField("groupName",flags)!.GetValue(editor)!).Text="Unsaved group name";
+            vm.Config.Language="en"; vm.Save(); window.UpdateLayout();
+            if(!Children<Button>(editor).Any(b=>Equals(b.Content,"Save group")) || !Children<Button>(editor).Any(b=>Equals(b.Content,"+ Add app to group"))) throw new Exception("Group actions did not switch to English");
+            if(!Children<TextBlock>(editor).Any(b=>b.Text=="Group name") || !Children<QuickAction.Controls.SegmentedButtonGroup>(editor).All(c=>c.Items.Cast<string>().SequenceEqual(new[]{"Together","When ready","When finished"}))) throw new Exception("Group fields and conditions did not switch to English");
+            if(!editor.IsDirty || ((TextBox)typeof(GroupEditor).GetField("groupName",flags)!.GetValue(editor)!).Text!="Unsaved group name" || draft.Steps.Count!=5) throw new Exception("Language switch discarded the group draft");
+            Children<Button>(editor).First(b=>Equals(b.ToolTip,"Edit app")).Command.Execute(null);
+            ((TextBox)window.FindName("ArgsBox")).Text="--unsaved-i18n";
+            vm.Config.Language="vi"; vm.Save();
+            if(((TextBox)window.FindName("ArgsBox")).Text!="--unsaved-i18n" || !Equals(((Button)window.FindName("BackButton")).Content,"← Nhóm app")) throw new Exception("Language switch discarded child app edits or group navigation");
+            ((Button)window.FindName("SaveButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            vm.Config.Language="en"; vm.Save(); window.UpdateLayout();
+            var english=new RenderTargetBitmap((int)window.ActualWidth,(int)window.ActualHeight,96,96,PixelFormats.Pbgra32); english.Render(window);
+            var englishEncoder=new PngBitmapEncoder(); englishEncoder.Frames.Add(BitmapFrame.Create(english));
+            using(var file=File.Create("output/groups/group-details-en.png")) englishEncoder.Save(file);
             typeof(GroupEditor).GetMethod("Save",flags)!.Invoke(editor,null);
             if(vm.Store.Load().Shortcuts.Single().Steps!.Count!=5) throw new Exception("Group editor did not save all steps");
-            Console.WriteLine("PASS Embedded group details: direct add-details navigation, cancel without empty rows, bottom add button, shared app form, save/back navigation, isolated drafts, integer delay, reorder and persistence");
+            Console.WriteLine("PASS Embedded group details: add/edit/save/back, integer delay, reorder, persistence and live VI/EN switching with group and child drafts preserved");
             return 0;
         }
         finally { typeof(GroupEditor).GetField("dirty",flags)!.SetValue(editor,false); typeof(SettingsWindow).GetField("dirty",flags)!.SetValue(window,false); window.Close(); app.Shutdown(); Directory.Delete(root,true); }

@@ -31,6 +31,7 @@ public sealed partial class SettingsWindow : Window
     public SettingsWindow(MainViewModel model)
     {
         vm=model; displayedLanguage=vm.Config.Language; InitializeComponent(); DataContext=vm;
+        AddGroupButton.Content=L10n.T("+ Nhóm app");
         PreferencesHost.Content=BuildPreferences(); BackupHost.Content=BuildBackup();
         shortcutSource.Source=vm.Items;
         shortcutSource.Filter+=(_,e)=>e.Accepted=e.Item is Shortcut item &&
@@ -104,7 +105,9 @@ public sealed partial class SettingsWindow : Window
         if(displayedLanguage!=vm.Config.Language)
         {
             displayedLanguage=vm.Config.Language;
-            BackButton.Content="← "+L10n.T("Quay lại");
+            BackButton.Content="← "+L10n.T(editingGroupStep!=null?"Nhóm app":"Quay lại");
+            AddGroupButton.Content=L10n.T("+ Nhóm app");
+            groupEditor?.RefreshLanguage();
             PreferencesHost.Content=BuildPreferences(); BackupHost.Content=BuildBackup();
             ((MenuItem)list.ContextMenu.Items[0]).Header=L10n.T("Nhân bản shortcut");
             foreach(var (box,label) in new[]{(name,"Tên shortcut"),(path,"Đường dẫn chương trình"),(arguments,"Tham số"),(work,"Thư mục làm việc"),(SearchBox,"Tìm shortcut")})
@@ -159,7 +162,7 @@ public sealed partial class SettingsWindow : Window
         groupEditor.EditAppRequested+=step=>
         {
             editingGroupStep=step; Load(step.App); ShowDetails(); DeleteButton.Visibility=Visibility.Collapsed;
-            BackButton.Content="← Nhóm app";
+            BackButton.Content="← "+L10n.T("Nhóm app");
         };
         GroupDetailsHost.Content=groupEditor;
         ReturnToGroup();
@@ -186,7 +189,7 @@ public sealed partial class SettingsWindow : Window
     {
         if(string.IsNullOrWhiteSpace(name.Text)) throw new ArgumentException(L10n.T("Nhập tên shortcut."));
         var selectedIcon=icons.SelectedIndex is >=0 and <6 ? new[]{"builtin:auto","builtin:app","builtin:terminal","builtin:folder","builtin:star","builtin:tools"}[icons.SelectedIndex] : icon;
-        if(icons.SelectedIndex==6 && selectedIcon.StartsWith("builtin:")) throw new ArgumentException("Chọn Icon riêng từ danh sách để chọn file icon.");
+        if(icons.SelectedIndex==6 && selectedIcon.StartsWith("builtin:")) throw new ArgumentException(L10n.T("Chọn Icon riêng từ danh sách để chọn file icon."));
         var item=new Shortcut { Id=editing??Guid.NewGuid(),Name=name.Text.Trim(),Path=path.Text.Trim(),Arguments=arguments.Text,WorkingDirectory=work.Text.Trim(),Admin=admin.IsChecked==true,Icon=selectedIcon,PinOrder=vm.Items.FirstOrDefault(s=>s.Id==editing)?.PinOrder };
         LaunchBuilder.Build(item,Environment.SystemDirectory); return item;
     }

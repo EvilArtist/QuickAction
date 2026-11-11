@@ -16,6 +16,8 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        if(args.Length>=3 && args[0]=="--readiness-host") return ReadinessChecks.Host(args[1],args[2]);
+        if(args.Contains("--readiness")) return ReadinessChecks.Run();
         if(args.Contains("--groups")) return GroupEditorChecks.Run();
         if(args.Contains("--icons")) return IconChecks.Run();
         if(args.Contains("--settings")) return SettingsChecks.Run();

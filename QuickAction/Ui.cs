@@ -19,7 +19,7 @@ internal static class Ui
             var grid=new Grid { Margin=new(14,16,14,16) }; grid.ColumnDefinitions.Add(new(){ Width=new(52) }); grid.ColumnDefinitions.Add(new(){ Width=new(1,GridUnitType.Star) }); grid.ColumnDefinitions.Add(new(){ Width=GridLength.Auto });
             var icon=Ui.Icon(item,vm); grid.Children.Add(icon);
             var detail=new StackPanel { Margin=new(6,0,8,0) }; detail.Children.Add(Ui.Text(item.Name,17));
-            var path=Ui.Text(item.IsGroup?$"Nhóm app · {item.Steps!.Count} bước":item.Path,13,Brushes.SlateGray); path.TextWrapping=TextWrapping.NoWrap;
+            var path=Ui.Text(item.IsGroup?string.Format(L10n.T("Nhóm app · {0} bước"),item.Steps!.Count):item.Path,13,Brushes.SlateGray); path.TextWrapping=TextWrapping.NoWrap;
             path.TextTrimming=TextTrimming.CharacterEllipsis; path.ToolTip=item.Path; detail.Children.Add(path); Grid.SetColumn(detail,1); grid.Children.Add(detail);
             if(openDetails!=null)
             {

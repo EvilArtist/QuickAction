@@ -38,6 +38,14 @@ internal static class GroupChecks
         check(launched.Contains("Idle") && !launched.Contains("Exit"),"Input-idle releases only the ready branch");
         process.Exit.SetResult(); await run;
         check(launched.Contains("Exit") && process.Disposed,"Finished branch waits for exit and process handles are released");
+        var failedReady=new FakeProcess(); failedReady.Idle.SetException(new TimeoutException("Not ready")); launched.Clear();
+        try
+        {
+            await GroupLauncher.RunAsync([first,idle,together],app=> { launched.Add(app.Name); return Task.FromResult<IGroupProcess?>(app.Name=="First"?failedReady:new FakeProcess()); });
+            throw new Exception("Expected readiness failure");
+        }
+        catch(InvalidOperationException) { }
+        check(!launched.Contains("Idle") && launched.Contains("Together") && failedReady.Disposed,"Readiness failure blocks ready-dependent app without blocking Together branch");
         var independent=new GroupStep { App=new Shortcut { Name="Independent" } }; launched.Clear();
         try { await GroupLauncher.RunAsync([first,together,independent],app=> { launched.Add(app.Name); return app.Name=="First"?Task.FromException<IGroupProcess?>(new IOException("Failed")):Task.FromResult<IGroupProcess?>(null); }); }
         catch(IOException) { }
