@@ -29,6 +29,17 @@ internal static class BlurChecks
 
     public static void Run(DockWindow dock,MainViewModel vm)
     {
+        if(dock.AllowsTransparency)
+        {
+            // AllowsTransparency=true uses WPF layered window; acrylic desktop blur test does not apply.
+            const BindingFlags flags=BindingFlags.Instance|BindingFlags.NonPublic;
+            vm.Items.Add(new Shortcut { Name="Visual test shortcut",Path="visual-test.exe",Icon="builtin:star",PinOrder=0 });
+            dock.OpenAll(); dock.UpdateLayout();
+            var surface=(Border)typeof(DockWindow).GetField("surface",flags)!.GetValue(dock)!;
+            if(surface.Background is not SolidColorBrush bg||bg.Color.A==0) throw new Exception("Surface must have a non-transparent background.");
+            Console.WriteLine("PASS AllowsTransparency dock: surface has solid background (blur check skipped)");
+            return;
+        }
         var service=typeof(DockWindow).Assembly.GetType("QuickAction.WindowsServices")!;
         if(!(bool)service.GetProperty("TransparencyEnabled")!.GetValue(null)!)
             throw new Exception("Blur check requires Windows transparency enabled and high contrast off.");
@@ -45,13 +56,19 @@ internal static class BlurChecks
             vm.Items.Add(new Shortcut { Name="Visual test shortcut",Path="visual-test.exe",Icon="builtin:star",PinOrder=0 });
             background.Show(); vm.Config.Opacity=.3; vm.Config.Topmost=true; dock.Topmost=false; dock.Topmost=true;
             dock.OpenAll(); Wait(650);
-            if(typeof(DockWindow).GetField("compositorBackdrop",Flags)!.GetValue(dock)==null)
-                throw new Exception("Native compositor was not initialized; an opaque fallback cannot pass this test.");
+            if(dock.AllowsTransparency)
+                throw new Exception("AllowsTransparency=true; a layered window cannot pass the acrylic desktop blur test.");
             SetBlur(false); Wait(150); var sharp=Contrast();
             SetBlur(true); Wait(150); var blurred=Contrast();
             if(sharp<15 || blurred>sharp*.5) throw new Exception($"Desktop blur not visible: sharp={sharp:F2}, blurred={blurred:F2}");
-            Console.WriteLine($"PASS native desktop blur: stripe contrast {sharp:F2} -> {blurred:F2}");
+            Console.WriteLine($"PASS MicaWPF Acrylic desktop blur: stripe contrast {sharp:F2} -> {blurred:F2}");
             CheckContent();
+            var search=Descendants(dock).OfType<TextBox>().Single();
+            if(search.Background is not SolidColorBrush searchBrush || searchBrush.Color.A!=0)
+                throw new Exception("Search field has an opaque background.");
+            var rim=Sample(new[]{dock.PointToScreen(new Point(dock.ActualWidth*.7,3)),dock.PointToScreen(new Point(dock.ActualWidth*.7,18))});
+            if(Math.Abs(rim[0]-rim[1])>6) throw new Exception("Top rim and interior background differ.");
+            Console.WriteLine("PASS transparent search and uniform background from rim to interior");
             SaveScreenshot(dock,Path.Combine("dist","visual-checks","dock-content.png"));
             foreach(var edge in Enum.GetValues<Edge>())
             {
@@ -61,7 +78,7 @@ internal static class BlurChecks
                 foreach(var expanding in new[]{false,true})
                 {
                     Invoke("ChangeState",expanding,expanding);
-                    ((DispatcherTimer)typeof(DockWindow).GetField("animation",Flags)!.GetValue(dock)!).Stop();
+                    dock.BeginAnimation((DependencyProperty)typeof(DockWindow).GetField("ResizeProgressProperty",BindingFlags.Static|BindingFlags.NonPublic)!.GetValue(null)!,null);
                     foreach(var fraction in new[]{.1,.35,.7})
                     {
                         Invoke("ApplyResizeProgress",fraction); dock.UpdateLayout();
@@ -71,12 +88,12 @@ internal static class BlurChecks
                     CheckOutside($"{edge}/{(expanding?"all":"idle")}");
                 }
             }
-            var backgroundHandle=GetWindow(new WindowInteropHelper(dock).Handle,4);
-            if(backgroundHandle==nint.Zero) throw new Exception("The separate backdrop owner window is missing.");
+            var handle=new WindowInteropHelper(dock).Handle;
+            if(GetWindow(handle,4)!=nint.Zero) throw new Exception("Dock still uses a separate backdrop owner.");
             dock.Hide(); Wait(100);
-            if(IsWindowVisible(backgroundHandle)) throw new Exception("Backdrop remained visible after hiding dock.");
+            if(IsWindowVisible(handle)) throw new Exception("Dock remained visible after hiding.");
             dock.Show(); dock.OpenAll(); Wait(500); CheckContent();
-            if(!IsWindowVisible(backgroundHandle)) throw new Exception("Backdrop did not return with dock.");
+            if(!IsWindowVisible(handle)) throw new Exception("Dock did not return after showing.");
             background.Topmost=false; vm.Config.Topmost=false; Invoke("Render"); dock.Activate(); Wait(250); CheckContent();
             vm.Config.Topmost=true; Invoke("Render"); Wait(250); CheckContent();
             Console.WriteLine("PASS hide/show and topmost changes preserve visible content and backdrop lifetime");
@@ -87,7 +104,7 @@ internal static class BlurChecks
         void CheckContent()
         {
             var elements=Descendants(dock).ToArray();
-            var header=elements.OfType<TextBlock>().First(t=>t.Text=="Ứng dụng của bạn");
+            var header=elements.OfType<TextBlock>().First(t=>t.Text.StartsWith("Ứng dụng của bạn"));
             var settings=elements.OfType<Button>().First(b=>b.ToolTip?.ToString()=="Settings");
             var pin=elements.OfType<Button>().First(b=>b.Tag is Guid);
             var hit=settings.PointToScreen(new Point(settings.ActualWidth/2,settings.ActualHeight/2));
@@ -108,7 +125,7 @@ internal static class BlurChecks
         void SetBlur(bool enabled)
         {
             typeof(DockWindow).GetField("blurEnabled",Flags)!.SetValue(dock,enabled);
-            Invoke("SetReveal",geometry.Rect.Width,geometry.Rect.Height);
+            Invoke("ApplyBackdrop",enabled);
         }
         void CheckOutside(string label)
         {

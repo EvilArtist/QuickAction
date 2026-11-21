@@ -30,7 +30,7 @@ public sealed partial class SettingsWindow : Window
     private TabControl tabs => Pages;
     public SettingsWindow(MainViewModel model)
     {
-        vm=model; displayedLanguage=vm.Config.Language; InitializeComponent(); DataContext=vm;
+        vm=model; displayedLanguage=vm.Config.Language; InitializeComponent(); ThemeManager.Apply(vm.Config.Theme,this); DataContext=vm;
         AddGroupButton.Content=L10n.T("+ Nhóm app");
         PreferencesHost.Content=BuildPreferences(); BackupHost.Content=BuildBackup();
         shortcutSource.Source=vm.Items;
@@ -215,6 +215,9 @@ public sealed partial class SettingsWindow : Window
         Ui.Label(panel,L10n.T("Ngôn ngữ / Language"));
         var language=new Controls.SegmentedButtonGroup { Name="LanguageGroup",ItemsSource=new[]{"English","Tiếng Việt"},SelectedIndex=vm.Config.Language=="en"?0:1,Margin=new(0,5,0,16) };
         System.Windows.Automation.AutomationProperties.SetName(language,"Language / Ngôn ngữ"); panel.Children.Add(language);
+        Ui.Label(panel,L10n.T("Giao diện"));
+        var theme=new Controls.SegmentedButtonGroup { Name="ThemeGroup",ItemsSource=new[]{L10n.T("Sáng"),L10n.T("Tối")},SelectedIndex=(int)vm.Config.Theme,Margin=new(0,5,0,16) };
+        System.Windows.Automation.AutomationProperties.SetName(theme,L10n.T("Giao diện")); panel.Children.Add(theme);
         Ui.Label(panel,L10n.T("Màn hình"));
         var monitor=new Controls.SegmentedButtonGroup { Name="MonitorGroup",ItemsSource=Forms.Screen.AllScreens.Select(s=>s.DeviceName).ToArray(),SelectedItem=WindowsServices.Screen(vm.Config).DeviceName,Margin=new(0,5,0,16) }; panel.Children.Add(monitor);
         System.Windows.Automation.AutomationProperties.SetName(monitor,L10n.T("Màn hình"));
@@ -245,6 +248,7 @@ public sealed partial class SettingsWindow : Window
             });
         }
         language.SelectionChanged+=(_,_)=> { if(language.SelectedIndex>=0) Apply(vm.Config.Language,language.SelectedIndex==0?"en":"vi",value=>vm.Config.Language=value); };
+        theme.SelectionChanged+=(_,_)=> { if(theme.SelectedIndex>=0) Apply(vm.Config.Theme,(AppTheme)theme.SelectedIndex,value=>vm.Config.Theme=value); };
         monitor.SelectionChanged+=(_,_)=> { if(monitor.SelectedItem is string selected) Apply(vm.Config.Monitor,selected,value=>vm.Config.Monitor=value); };
         iconSize.SelectionChanged+=(_,_)=> { if(iconSize.SelectedIndex>=0) Apply(vm.Config.IconSize,(DockIconSize)iconSize.SelectedIndex,value=>vm.Config.IconSize=value); };
         edge.SelectionChanged+=(_,_)=> { if(edge.SelectedIndex>=0) Apply(vm.Config.Edge,(Edge)edge.SelectedIndex,value=>vm.Config.Edge=value); };
@@ -273,4 +277,3 @@ public sealed partial class SettingsWindow : Window
         panel.Children.Add(Ui.Text(L10n.T("Dữ liệu cục bộ: ")+vm.Store.Root,12,Brushes.DimGray)); return panel;
     }
 }
-

@@ -12,7 +12,7 @@ Settings opens automatically when there are no shortcuts. See [VALIDATION.md](VA
 
 ### Language and dock settings
 
-Go to **Settings → Dock & system → Language / Ngôn ngữ** and choose **English** or **Tiếng Việt**. In Vietnamese, the section is named **Dock & hệ thống**. Changes in this section take effect and save automatically, without restarting the app. The collapse delay accepts values from 200 to 5000 ms.
+Go to **Settings → Dock & system → Language / Ngôn ngữ** and choose **English** or **Tiếng Việt**. The **Theme / Giao diện** button group switches between light and dark themes. In Vietnamese, the section is named **Dock & hệ thống**. Changes in this section take effect and save automatically, without restarting the app. The collapse delay accepts values from 200 to 5000 ms.
 
 Your language preference is included in configuration backups. Existing configurations without a language preference default to Vietnamese.
 
@@ -69,9 +69,11 @@ A “Launch requested” notification means the launch request was sent, not tha
 
 ## Rendering and visual checks
 
-The dock uses a layered WPF window with per-pixel alpha. Windows Composition draws blur and tint in the same background layer with rounded clipping. Position, size, and corner radius follow the dock's expansion and collapse. Whole-window accent blur is not used because it ignores the layered window's clipping region.
+Dock UI layout, styles, shortcut templates, and animation resources live in `QuickAction/DockWindow.xaml`. Its code-behind, `DockWindow.xaml.cs`, handles state, placement, input, tray integration, and MicaWPF. Shell icons are loaded through the shared icon helper.
 
-The tint follows the opacity setting; 100% opacity completely covers the blur. When transparency is disabled, high contrast is enabled, or blur is unsupported, the dock uses an opaque background. Dock placement uses physical screen pixels, while interface dimensions use device-independent pixels (DIP). Always on top is enabled by default and can be turned off in Settings.
+The dock is a `MicaWPF.Lite.Controls.MicaWindow` with `WindowStyle=None` and `AllowsTransparency=false`. MicaWPF Acrylic covers the actual window; there is no separate backdrop window or inset material. Windows supplies standard rounded corners, mirrored by an 8-DIP WPF Border. This replaces the earlier per-pixel pill shape so the background stays uniform to the edge.
+
+Search, shortcut rows, and scrolling containers have transparent backgrounds. The WPF tint controls background opacity while icons and text stay opaque. When transparency is disabled, high contrast is enabled, or Acrylic is unsupported, the tint is opaque. WPF DoubleAnimation drives the actual window bounds during expansion/collapse; nested animation callbacks during native placement are ignored. Monitor placement still uses physical pixels.
 
 Run visual regression checks in an interactive Windows desktop session:
 
@@ -79,6 +81,7 @@ Run visual regression checks in an interactive Windows desktop session:
 dotnet build QuickAction.VisualTests -c Release -m:1
 dotnet run --project QuickAction.VisualTests -c Release --no-build
 dotnet run --project QuickAction.VisualTests -c Release --no-build -- --blur
+dotnet run --project QuickAction.VisualTests -c Release --no-build -- --mica
 dotnet run --project QuickAction.VisualTests -c Release --no-build -- --settings
 ```
 

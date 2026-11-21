@@ -96,6 +96,16 @@ internal static class SettingsChecks
             }
             sizes.SelectedIndex=0; Pump();
             Console.WriteLine("PASS Icon size preference: all three sizes apply and persist");
+            var themes=Preferences().Children.OfType<QuickAction.Controls.SegmentedButtonGroup>().Single(c=>c.Name=="ThemeGroup");
+            themes.SelectedIndex=(int)AppTheme.Dark; Pump();
+            if(vm.Config.Theme!=AppTheme.Dark || vm.Store.Load().Theme!=AppTheme.Dark ||
+               window.FindResource("Brush.Text") is not SolidColorBrush darkText || darkText.Color!=Color.FromRgb(244,246,251))
+                throw new Exception("Dark theme was not applied and saved immediately");
+            themes.SelectedIndex=(int)AppTheme.Light; Pump();
+            if(vm.Config.Theme!=AppTheme.Light || vm.Store.Load().Theme!=AppTheme.Light ||
+               window.FindResource("Brush.Text") is not SolidColorBrush lightText || lightText.Color!=Color.FromRgb(26,31,46))
+                throw new Exception("Light theme was not restored immediately");
+            Console.WriteLine("PASS Theme: light/dark apply to open windows and persist immediately");
             var preferences=Preferences();
             if(preferences.Children.OfType<Button>().Any()) throw new Exception("Preferences still has a save button");
             var edges=preferences.Children.OfType<QuickAction.Controls.SegmentedButtonGroup>().Last(); edges.SelectedIndex=(int)Edge.Right;
@@ -177,5 +187,4 @@ internal static class SettingsChecks
         var encoder=new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap)); encoder.Save(output);
     }
 }
-
 

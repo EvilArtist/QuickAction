@@ -91,7 +91,13 @@ public sealed class GroupEditor : UserControl
         groupName.TextChanged+=(_,_)=>dirty=true;
         Render();
     }
-    private static Border Card(UIElement content)=>new() { Child=content,Padding=new(14),Margin=new(0,8,0,0),CornerRadius=new(12),Background=Brushes.White,BorderBrush=new SolidColorBrush(Color.FromRgb(220,226,239)),BorderThickness=new(1) };
+    private static Border Card(UIElement content)
+    {
+        var card=new Border { Child=content,Padding=new(14),Margin=new(0,8,0,0),CornerRadius=new(12),BorderThickness=new(1) };
+        card.SetResourceReference(Border.BackgroundProperty,"Brush.Surface");
+        card.SetResourceReference(Border.BorderBrushProperty,"Brush.Border");
+        return card;
+    }
     private void Add(Shortcut app)=>EditAppRequested?.Invoke(new GroupStep { App=app });
     private void Move(GroupStep step,int index)
     {

@@ -13,6 +13,54 @@ using Forms=System.Windows.Forms;
 namespace QuickAction;
 internal static class WindowsServices
 {
+    [DllImport("gdi32.dll")] private static extern IntPtr CreateRoundRectRgn(int left,int top,int right,int bottom,int ellipseWidth,int ellipseHeight);
+    [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr value);
+    [DllImport("user32.dll")] private static extern int SetWindowRgn(IntPtr hwnd,IntPtr region,bool redraw);
+    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd,int attribute,ref int value,int size);
+    [DllImport("user32.dll")]
+    private static extern int SetWindowCompositionAttribute(IntPtr hwnd,ref WindowCompositionAttributeData data);
+    [StructLayout(LayoutKind.Sequential)]
+    private struct AccentPolicy
+    {
+        public int AccentState;
+        public int AccentFlags;
+        public uint GradientColor;
+        public int AnimationId;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WindowCompositionAttributeData
+    {
+        public int Attribute;
+        public IntPtr Data;
+        public int Size;
+    }
+    public static bool EnableBlur(IntPtr hwnd,bool enabled)
+    {
+        if(hwnd==IntPtr.Zero) return false;
+        var policy=new AccentPolicy { AccentState=enabled?3:0 };
+        var size=Marshal.SizeOf<AccentPolicy>();
+        var buffer=Marshal.AllocHGlobal(size);
+        try
+        {
+            Marshal.StructureToPtr(policy,buffer,false);
+            var data=new WindowCompositionAttributeData { Attribute=19,Data=buffer,Size=size };
+            return SetWindowCompositionAttribute(hwnd,ref data)!=0;
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
+        }
+    }
+    public static void SetRoundedShape(IntPtr hwnd,double width,double height,double radius,double scale)
+    {
+        var disabled=1;
+        DwmSetWindowAttribute(hwnd,2,ref disabled,sizeof(int));
+        DwmSetWindowAttribute(hwnd,33,ref disabled,sizeof(int));
+        var region=CreateRoundRectRgn(0,0,(int)Math.Round(width*scale)+1,(int)Math.Round(height*scale)+1,
+            (int)Math.Round(radius*scale*2),(int)Math.Round(radius*scale*2));
+        if(region==IntPtr.Zero) throw new System.ComponentModel.Win32Exception();
+        if(SetWindowRgn(hwnd,region,true)==0) { DeleteObject(region); throw new System.ComponentModel.Win32Exception(); }
+    }
     [DllImport("user32.dll")] internal static extern bool SetWindowPos(IntPtr hwnd,IntPtr after,int x,int y,int width,int height,uint flags);
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out PointNative point);
 

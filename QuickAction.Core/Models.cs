@@ -27,9 +27,11 @@ public sealed class Shortcut : Observable
 }
 public enum DockIconSize { Small, Medium, Big }
 public enum Edge { Left, Right, Top, Bottom }
+public enum AppTheme { Light, Dark }
 public sealed class Configuration
 {
     public string Language { get; set; } = "vi";
+    public AppTheme Theme { get; set; } = AppTheme.Light;
     public int Version { get; set; } = 1;
     public List<Shortcut> Shortcuts { get; set; } = [];
     public string Monitor { get; set; } = "";
@@ -44,7 +46,7 @@ public sealed class Configuration
     {
         if (Language is not ("en" or "vi")) Language = "vi";
         if (Version != 1 || Shortcuts == null || Shortcuts.Count > 10000) throw new InvalidDataException(L10n.T("Cấu hình không được hỗ trợ."));
-        if (!Enum.IsDefined(IconSize) || !Enum.IsDefined(Edge) || !double.IsFinite(Position) || Position < 0 || Position > 1 || !double.IsFinite(Opacity) || Opacity < .3 || Opacity > 1 || CollapseMilliseconds < 200 || CollapseMilliseconds > 5000) throw new InvalidDataException(L10n.T("Thiết lập dock không hợp lệ."));
+        if (!Enum.IsDefined(Theme) || !Enum.IsDefined(IconSize) || !Enum.IsDefined(Edge) || !double.IsFinite(Position) || Position < 0 || Position > 1 || !double.IsFinite(Opacity) || Opacity < .3 || Opacity > 1 || CollapseMilliseconds < 200 || CollapseMilliseconds > 5000) throw new InvalidDataException(L10n.T("Thiết lập dock không hợp lệ."));
         if (Shortcuts.Any(s => s == null || s.Id == Guid.Empty || string.IsNullOrWhiteSpace(s.Name) || s.Path == null || s.Arguments == null || s.WorkingDirectory == null || s.Icon == null) || Shortcuts.Select(s => s.Id).Distinct().Count() != Shortcuts.Count) throw new InvalidDataException(L10n.T("Shortcut không hợp lệ."));
         if (Shortcuts.Count(s => s.PinOrder.HasValue) > 5) throw new InvalidDataException(L10n.T("Chỉ được ghim tối đa 5 app."));
         foreach (var s in Shortcuts) if(s.IsGroup) GroupRules.Validate(s.Steps!);

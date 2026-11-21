@@ -13,6 +13,12 @@
     <SolidColorBrush x:Key="Brush.Accent" Color="#2F54EB"/>
     <SolidColorBrush x:Key="Brush.AccentHover" Color="#2445CC"/>
     <SolidColorBrush x:Key="Brush.AccentSoft" Color="#E9EEFE"/>
+    <SolidColorBrush x:Key="Brush.Segment" Color="#EDEFF5"/>
+    <SolidColorBrush x:Key="Brush.SegmentHover" Color="#E3E7F0"/>
+    <SolidColorBrush x:Key="Brush.SegmentSelected" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="Brush.SegmentText" Color="#414D63"/>
+    <SolidColorBrush x:Key="Brush.DockSurface" Color="#F8FAFF"/>
+    <SolidColorBrush x:Key="Brush.DockRow" Color="#48F8FAFF"/>
 
     <!-- Nguy hiểm (Xóa) -->
     <SolidColorBrush x:Key="Brush.Danger" Color="#D1344B"/>

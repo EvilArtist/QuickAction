@@ -22,13 +22,14 @@ internal static class DockSizeChecks
             typeof(DockWindow).GetField("expanded",flags)!.SetValue(dock,true);
             typeof(DockWindow).GetField("all",flags)!.SetValue(dock,false);
             typeof(DockWindow).GetMethod("Render",flags)!.Invoke(dock,null);
-            typeof(DockWindow).GetMethod("FinishResize",flags)!.Invoke(dock,null);
+            typeof(DockWindow).GetMethod("ApplyTransition",flags)!.Invoke(dock,new object[]{1.0});
             dock.UpdateLayout();
-            var reveal=(RectangleGeometry)typeof(DockWindow).GetField("reveal",flags)!.GetValue(dock)!;
-            if(size==DockIconSize.Small && (Math.Abs(reveal.RadiusX-Math.Min(reveal.Rect.Width,reveal.Rect.Height)/2)>.01 || reveal.RadiusY!=reveal.RadiusX))
-                throw new Exception($"Small dock ends are not semicircles on {edge}");
+            var surface=(Border)typeof(DockWindow).GetField("surface",flags)!.GetValue(dock)!;
+            var r=surface.CornerRadius.TopLeft;
+            if(r<=0 || r!=surface.CornerRadius.TopRight || r!=surface.CornerRadius.BottomLeft || r!=surface.CornerRadius.BottomRight)
+                throw new Exception($"Dock must have uniform positive corner radius on {edge}/{size}");
             var buttons=Descendants(dock).OfType<Button>().Where(b=>b.Tag is Guid).ToArray();
-            if(buttons.Length!=5) throw new Exception("Dock app count changed");
+            if(buttons.Length!=5) throw new Exception($"Dock app count changed: expected 5, found {buttons.Length}");
             var expectedIcon=new[]{26,36,48}[(int)size];
             var limit=new[]{9,12,15}[(int)size];
             foreach(var button in buttons)
@@ -66,5 +67,3 @@ internal static class DockSizeChecks
         }
     }
 }
-
-

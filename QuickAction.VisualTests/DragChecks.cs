@@ -14,7 +14,7 @@ internal static class DragChecks
         const BindingFlags flags=BindingFlags.Instance|BindingFlags.NonPublic;
         for(var i=0;i<20;i++) vm.Items.Add(new Shortcut { Name=$"App {i}",Path="test.exe",PinOrder=i==0?0:null });
         dock.OpenAll();
-        typeof(DockWindow).GetMethod("FinishResize",flags)!.Invoke(dock,null);
+        typeof(DockWindow).GetMethod("ApplyTransition",flags)!.Invoke(dock,new object[]{1.0});
         dock.UpdateLayout();
         var pending=typeof(DockWindow).GetField("dragStart",flags)!;
         var dragId=typeof(DockWindow).GetField("dragId",flags)!;
@@ -31,6 +31,20 @@ internal static class DragChecks
         var thumb=Descendants(scrollbar).OfType<Thumb>().Single();
         var thumbSurface=Descendants(thumb).OfType<Border>().First();
         var search=nodes.OfType<TextBox>().Single();
+        search.Text="App 19";
+        dock.UpdateLayout();
+        var rows=(ItemsControl)typeof(DockWindow).GetField("rows",flags)!.GetValue(dock)!;
+        if(rows.Items.Count!=1) throw new Exception("XAML search did not filter the app list.");
+        var admin=Descendants(rows).OfType<Button>().Single(b=>Equals(b.Content,"♢ Admin"));
+        admin.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        if(!vm.Items[19].Admin) throw new Exception("XAML Admin action did not update the shortcut.");
+        search.Text="no matching shortcut";
+        dock.UpdateLayout();
+        if(rows.Items.Count!=0 || !Descendants(dock).OfType<TextBlock>().Any(t=>t.IsVisible && t.Text.Contains("Chưa có shortcut phù hợp")))
+            throw new Exception("XAML empty-search message is missing.");
+        search.Clear(); dock.UpdateLayout();
+        nodes=Descendants(dock).ToArray();
+        Console.WriteLine("PASS XAML search, empty state and Admin action bindings");
         var ordinaryButton=nodes.OfType<Button>().First(b=>b.Tag is not Guid);
         foreach(var target in new UIElement[]{scrollbar,thumb,thumbSurface,search,ordinaryButton})
         {

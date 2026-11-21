@@ -32,13 +32,15 @@ internal static class Ui
                 open.Template=new ControlTemplate(typeof(Button)) { VisualTree=presenter };
                 open.Background=Brushes.Transparent; Grid.SetColumnSpan(open,2); grid.Children.Add(open);
             }
-            var actions=new StackPanel { Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center }; var admin=Ui.Button("♢ Admin",()=> { item.Admin=!item.Admin; vm.Guard(vm.Save); },L10n.T("Quyền admin mặc định")); admin.Foreground=item.Admin?Brushes.RoyalBlue:Brushes.SlateGray; admin.Background=item.Admin?Brushes.Lavender:Brushes.Transparent; actions.Children.Add(admin);
+            var actions=new StackPanel { Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center }; var admin=Ui.Button("♢ Admin",()=> { item.Admin=!item.Admin; vm.Guard(vm.Save); },L10n.T("Quyền admin mặc định"));
+            admin.SetResourceReference(Control.ForegroundProperty,item.Admin?"Brush.Accent":"Brush.TextMuted");
+            if(item.Admin) admin.SetResourceReference(Control.BackgroundProperty,"Brush.AccentSoft"); else admin.Background=Brushes.Transparent; actions.Children.Add(admin);
             var run=Ui.Button(L10n.T("▶ Run"),()=>_ = vm.Run(item),L10n.T("Chạy ")+item.Name); run.Background=Brushes.RoyalBlue; run.Foreground=Brushes.White; run.Margin=new(12,0,12,0); actions.Children.Add(run); Grid.SetColumn(actions,2); grid.Children.Add(actions);
             if(item.IsGroup) admin.Visibility=Visibility.Collapsed;
             var layout=new Grid(); layout.ColumnDefinitions.Add(new(){Width=GridLength.Auto}); layout.ColumnDefinitions.Add(new(){Width=new(1,GridUnitType.Star)});
             var handle=Button("☰",()=>{},L10n.T("Kéo để đổi thứ tự")); handle.Tag=item.Id;
             handle.Width=28; handle.Margin=new(8,0,0,0); handle.Padding=new(0); handle.VerticalAlignment=VerticalAlignment.Center;
-            handle.Background=Brushes.Transparent; handle.BorderThickness=new(0); handle.Foreground=Brushes.SlateGray; handle.Cursor=Cursors.SizeAll;
+            handle.Background=Brushes.Transparent; handle.BorderThickness=new(0); handle.SetResourceReference(Control.ForegroundProperty,"Brush.TextMuted"); handle.Cursor=Cursors.SizeAll;
             layout.Children.Add(handle); Grid.SetColumn(grid,1); layout.Children.Add(grid);
             Point? start=null;
             handle.PreviewMouseLeftButtonDown+=(_,e)=>start=e.GetPosition(handle);
@@ -80,6 +82,13 @@ internal static class Ui
         // Dock buttons use an icon font; set our own font so every host renders the same glyph.
         return new Border { Width=32,Height=32,CornerRadius=new(9),Background=new SolidColorBrush(Color.FromRgb(36,107,253)),Child=new TextBlock { Text=glyph,FontFamily=new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),Foreground=Brushes.White,FontSize=20,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center } };
     }
-    public static TextBlock Text(string text,double size=14,Brush? color=null)=>new() { Text=text,FontSize=size,Foreground=color??Brushes.Black,TextWrapping=TextWrapping.Wrap,Margin=new(0,3,0,3) };
+    public static TextBlock Text(string text,double size=14,Brush? color=null)
+    {
+        var block=new TextBlock { Text=text,FontSize=size,TextWrapping=TextWrapping.Wrap,Margin=new(0,3,0,3) };
+        if(color==null) block.SetResourceReference(TextBlock.ForegroundProperty,"Brush.Text");
+        else if(ReferenceEquals(color,Brushes.DimGray)||ReferenceEquals(color,Brushes.SlateGray)) block.SetResourceReference(TextBlock.ForegroundProperty,"Brush.TextMuted");
+        else block.Foreground=color;
+        return block;
+    }
     public static void Label(Panel panel,string text)=>panel.Children.Add(Text(text,12,Brushes.DimGray));
 }

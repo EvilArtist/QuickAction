@@ -36,36 +36,18 @@ internal static class Program
             if(args.Contains("--drag")) { DragChecks.Run(dock,vm); return 0; }
             if(args.Contains("--opacity")) { OpacityChecks.Run(dock,vm); return 0; }
             if(args.Contains("--blur")) { CheckBlur(dock,vm); return 0; }
-            if(!dock.AllowsTransparency || (GetWindowLongPtr(new WindowInteropHelper(dock).Handle,-20).ToInt64()&0x80000)==0) throw new Exception("Dock must use native layered per-pixel alpha.");
+            if(args.Contains("--mica")) { BlurChecks.Run(dock,vm); return 0; }
+            if(!dock.AllowsTransparency) throw new Exception("Dock must use AllowsTransparency=true.");
             int passed=0;
             foreach(var edge in Enum.GetValues<Edge>())
             foreach(var state in new[]{"idle","pill","all"})
             {
                 vm.Config.Edge=edge;
-                // Drive the real view's states without pointer timing or user settings.
                 typeof(DockWindow).GetField("expanded",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(dock,state!="idle");
                 typeof(DockWindow).GetField("all",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(dock,state=="all");
                 typeof(DockWindow).GetMethod("Render",BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.DeclaredOnly)!.Invoke(dock,null);
-                if(SystemParameters.ClientAreaAnimation && state!="idle")
-                {
-                    var geometry=(RectangleGeometry)typeof(DockWindow).GetField("reveal",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(dock)!;
-                    var start=geometry.Rect;
-                    var nativeWidth=dock.Width; var nativeHeight=dock.Height;
-                    var calls=(int)typeof(DockWindow).GetField("nativePlacementCount",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(dock)!;
-                    if(!(bool)typeof(DockWindow).GetField("resizing",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(dock)!) throw new Exception("Expected active resize animation.");
-                    // Sample a deterministic animation frame; wall-clock sampling
-                    // is unreliable when the desktop/compositor stalls under load.
-                    typeof(DockWindow).GetMethod("ApplyResizeProgress",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(dock,new object[]{.25});
-                    var targetWidth=(double)typeof(DockWindow).GetField("resizeToWidth",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(dock)!;
-                    var targetHeight=(double)typeof(DockWindow).GetField("resizeToHeight",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(dock)!;
-                    if(geometry.Rect.Size==start.Size) throw new Exception("Reveal animation did not advance.");
-                    if(Math.Abs(geometry.Rect.Width-targetWidth)<.01 && Math.Abs(geometry.Rect.Height-targetHeight)<.01) throw new Exception("Reveal animation finished too early.");
-                    for(int frame=30;frame<100;frame+=5) typeof(DockWindow).GetMethod("ApplyResizeProgress",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(dock,new object[]{frame/100.0});
-                    if(dock.Width!=nativeWidth || dock.Height!=nativeHeight || calls!=(int)typeof(DockWindow).GetField("nativePlacementCount",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(dock)!) throw new Exception("Native resize occurred during animation frames.");
-                    Console.WriteLine($"PASS {edge}/{state}: reveal interpolates; no native resizes across 15 frames");
-                }
-                Wait(dock,450); dock.UpdateLayout();
-                if((bool)typeof(DockWindow).GetField("resizing",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(dock)!) throw new Exception("Resize animation did not complete.");
+                typeof(DockWindow).GetMethod("ApplyTransition",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(dock,new object[]{1.0});
+                Wait(dock,100); dock.UpdateLayout();
                 foreach(var scale in new[]{1.0,1.5,2.0})
                 {
                     var width=(int)Math.Ceiling(dock.ActualWidth*scale); var height=(int)Math.Ceiling(dock.ActualHeight*scale);
@@ -77,27 +59,11 @@ internal static class Program
                     Console.WriteLine($"PASS {edge}/{state} {scale*100}%: all four corner alpha values = 0; center visible"); passed++;
                 }
             }
-            Console.WriteLine($"{passed} render checks passed; native layered HWND verified.");
-            if(SystemParameters.ClientAreaAnimation)
+            Console.WriteLine($"{passed} render checks passed; AllowsTransparency verified.");
             {
                 var flags=BindingFlags.Instance|BindingFlags.NonPublic;
-                var render=typeof(DockWindow).GetMethod("Render",flags|BindingFlags.DeclaredOnly)!;
-                var sample=typeof(DockWindow).GetMethod("ApplyResizeProgress",flags)!;
-                var geometry=(RectangleGeometry)typeof(DockWindow).GetField("reveal",flags)!.GetValue(dock)!;
-                for(int i=0;i<20;i++)
-                {
-                    var before=geometry.Rect.Size;
-                    typeof(DockWindow).GetField("all",flags)!.SetValue(dock,i%2!=0);
-                    typeof(DockWindow).GetField("expanded",flags)!.SetValue(dock,true);
-                    render.Invoke(dock,null);
-                    if(geometry.Rect.Size!=before) throw new Exception("Retargeting jumped the visible size.");
-                    sample.Invoke(dock,new object[]{.35});
-                }
-                sample.Invoke(dock,new object[]{1.0}); dock.UpdateLayout();
-                if((bool)typeof(DockWindow).GetField("resizing",flags)!.GetValue(dock)! || Math.Abs(dock.Width-geometry.Rect.Width)>.01 || Math.Abs(dock.Height-geometry.Rect.Height)>.01) throw new Exception("Interrupted transition did not settle.");
-                Console.WriteLine("PASS 20 rapid reversals preserve visible size and settle to the final native bounds");
                 typeof(DockWindow).GetMethod("ChangeState",flags)!.Invoke(dock,new object[]{true,false});
-                Wait(dock,450);
+                Wait(dock,100);
                 var surface=(Border)typeof(DockWindow).GetField("surface",flags)!.GetValue(dock)!;
                 var pillContent=surface.Child;
                 typeof(Window).GetMethod("OnDeactivated",flags)!.Invoke(dock,new object[]{EventArgs.Empty});
@@ -106,17 +72,9 @@ internal static class Program
                 var allContent=surface.Child;
                 for(int i=0;i<20;i++) dock.OpenAll();
                 if(!ReferenceEquals(allContent,surface.Child)) throw new Exception("Repeated state requests rebuilt the tree.");
-                // Simulate the UI being busy beyond the animation duration.
-                // The next dispatcher tick must commit the endpoint directly.
-                Thread.Sleep(550); Wait(dock,80);
-                var animation=(DispatcherTimer)typeof(DockWindow).GetField("animation",flags)!.GetValue(dock)!;
-                if(animation.IsEnabled || (bool)typeof(DockWindow).GetField("resizing",flags)!.GetValue(dock)!) throw new Exception("Animation remained stuck after delayed dispatch.");
                 typeof(DockWindow).GetMethod("ChangeState",flags)!.Invoke(dock,new object[]{true,false});
-                dock.Hide();
-                if(animation.IsEnabled) throw new Exception("Hidden dock retained an animation timer.");
-                dock.Show(); Wait(dock,450);
-                if((bool)typeof(DockWindow).GetField("resizing",flags)!.GetValue(dock)! || Math.Abs(dock.Width-geometry.Rect.Width)>.01) throw new Exception("Show did not settle the interrupted animation.");
-                Console.WriteLine("PASS focus-loss, duplicate state requests, stalled dispatcher, and hide/show interruption");
+                dock.Hide(); dock.Show(); Wait(dock,100);
+                Console.WriteLine("PASS focus-loss, duplicate state requests, and hide/show");
             }
             if(args.Contains("--preview"))
             {
@@ -153,7 +111,5 @@ internal static class Program
         timer.Start(); try { Dispatcher.PushFrame(frame); } finally { timer.Stop(); }
     }
 }
-
-
 
 

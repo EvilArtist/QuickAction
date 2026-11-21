@@ -26,6 +26,7 @@ public sealed class MainViewModel : Observable
     public event Action? Updated;
     public event Action<string>? Notification;
     private readonly HashSet<Guid> running=[];
+    private AppTheme displayedTheme;
     public MainViewModel(string? dataDirectory=null) { Store=new(dataDirectory??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"QuickAction")); Config=Store.Load(); Reload(); }
     private void ApplyLanguage()
     {
@@ -34,8 +35,13 @@ public sealed class MainViewModel : Observable
         int index=0;
         foreach(var entry in L10n.English) app.Resources["Loc."+index++]=L10n.T(entry.Key);
     }
-    public void Reload() { ApplyLanguage(); Items.Clear(); foreach(var s in Config.Shortcuts) Items.Add(s); Changed(nameof(DockItems)); Updated?.Invoke(); }
-    public void Save() { Config.Shortcuts=Items.ToList(); Store.Save(Config); ApplyLanguage(); Changed(nameof(DockItems)); Updated?.Invoke(); }
+    public void Reload() { ApplyLanguage(); ThemeManager.Apply(Config.Theme); displayedTheme=Config.Theme; Items.Clear(); foreach(var s in Config.Shortcuts) Items.Add(s); Changed(nameof(DockItems)); Updated?.Invoke(); }
+    public void Save()
+    {
+        Config.Shortcuts=Items.ToList(); Store.Save(Config); ApplyLanguage();
+        if(displayedTheme!=Config.Theme) { ThemeManager.Apply(Config.Theme); displayedTheme=Config.Theme; }
+        Changed(nameof(DockItems)); Updated?.Invoke();
+    }
     public void Notify(string message)=>Notification?.Invoke(message);
     public void Guard(Action action)
     {
