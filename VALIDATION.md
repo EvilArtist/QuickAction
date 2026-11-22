@@ -1,3 +1,42 @@
+## MicaWindow trực tiếp, nền đồng nhất — 2026-11-11
+
+- DockWindow kế thừa MicaWPF.Lite.Controls.MicaWindow trong XAML/code-behind; nạp ThemeDictionary/ControlsDictionary. Dùng Acrylic trên chính HWND dock, bỏ cửa sổ nền phụ và vùng Acrylic inset.
+- AllowsTransparency=false để dùng nền hệ thống trực tiếp. Góc bo chuẩn Windows (8 DIP) thay cho pill tùy biến. Ô tìm kiếm, hàng ứng dụng và vùng cuộn dùng Background=Transparent; tint phủ thống nhất toàn cửa sổ.
+- Animation cập nhật kích thước cửa sổ thật; chặn callback animation lồng khi đặt vị trí native. Các kiểm thử đã đổi để kiểm tra nền bám bounds thay vì giữ envelope native cố định.
+- Build đạt, 0 cảnh báo/lỗi. 36 kiểm tra góc alpha, 36 ca pixel desktop ngoài góc, 20 đảo chiều, stalled dispatcher, hide/show, topmost, tìm kiếm/Admin, kéo thả, cỡ icon và opacity đạt. Kiểm tra Settings cũng chạy để kiểm soát ảnh hưởng tài nguyên MicaWPF.
+- Ảnh desktop xác nhận không còn dải nền inset lệch màu. Các mô tả layered window, pill và inset Acrylic ở dưới là lịch sử, không còn áp dụng.
+
+## Loại nền đen ngoài góc — 2026-11-11
+
+- Xác nhận HWND nền đã có region bo góc nhưng DWM Acrylic vẫn vẽ ra ngoài. Không phải BorderThickness hoặc Canvas.
+- Giữ MicaWPF; giới hạn hình chữ nhật Acrylic nằm hoàn toàn trong Border bo góc. Inset theo radius × (1 − 1/√2), làm tròn theo pixel và thêm một pixel an toàn. Mép ngoài dùng tint WPF không blur; ở opacity thấp có thể thấy khác biệt giữa mép và phần giữa.
+- Kiểm tra `--blur` nghiêm ngặt đạt: 36 ca góc/transition ở bốn cạnh, pixel ngoài shape không đổi (max 0); độ tương phản sọc ở giữa giảm 89.50 → 0.00. Nội dung, click, hide/show và topmost đạt.
+- `--mica` giờ dùng cùng kiểm thử nghiêm ngặt; đã bỏ nhánh chỉ báo KNOWN DWM LIMIT. Kết quả này thay thế giới hạn tràn góc ghi ở các mục lịch sử dưới.
+
+## Bỏ Canvas khỏi dock — 2026-11-11
+
+- Layout dùng Grid chứa Border nền bo góc và nội dung bên trong; cửa sổ giữ WindowStyle=None, AllowsTransparency=True, Background=Transparent, BorderThickness=0. Không còn Canvas hoặc Canvas.SetLeft/SetTop.
+- Border dùng Margin để neo theo cạnh màn hình; nội dung giữ kích thước layout đích trong animation. Clip cục bộ ngăn nội dung con tràn góc Border khi mở/thu. Geometry riêng chỉ phục vụ hit-test và căn nền MicaWPF.
+- Build Release đạt, 0 cảnh báo/lỗi. 36 ca alpha, đảo chiều, stalled dispatcher, hide/show, tìm kiếm/Admin, kéo scrollbar/shortcut/dock, 3 cỡ icon × 4 cạnh và opacity đều đạt.
+- Giới hạn clip lớp blur DWM của MicaWPF vẫn như đã ghi ở dưới.
+
+## Chuyển DockWindow sang XAML — 2026-11-11
+
+- `QuickAction/DockWindow.xaml` chứa cửa sổ trong suốt, Border/CornerRadius, bố cục dock, template shortcut ghim và hàng ứng dụng, search/empty state, style và tài nguyên animation.
+- `QuickAction/DockWindow.xaml.cs` giữ điều phối trạng thái, dữ liệu hiển thị, xử lý click/drag/drop, tray, monitor/DPI và MicaWPF. Không còn dựng các panel/nút/hàng trong C#; helper icon dùng chung vẫn tải icon hệ thống lúc chạy.
+- Build Release đạt, không cảnh báo/lỗi. Kiểm thử tìm kiếm, danh sách rỗng, nút Admin, phân biệt kéo scrollbar/dock/shortcut, 3 cỡ icon × 4 cạnh và opacity đạt. 36 ca alpha và các ca animation/đảo chiều/ẩn hiện đạt.
+- Kiểm tra ảnh desktop xác nhận tiêu đề, icon, các nút và danh sách hiển thị. Giới hạn blur DWM ngoài góc vẫn tồn tại như mục dưới; đổi sang XAML không khắc phục giới hạn này.
+
+## WPF Border + CornerRadius / MicaWPF — 2026-11-11
+
+- Branch: `codex/feature-wpf-shape-mica`. Người dùng chọn MicaWPF và `Border` + `CornerRadius` cho shape; Settings giữ nguyên.
+- Dock dùng `WindowStyle=None`, `AllowsTransparency=true`. Thay Path nền bằng Border; cập nhật bounds và CornerRadius theo animation, giữ geometry chung để clip nội dung con. WPF `DoubleAnimation` + cubic easing thay timer resize.
+- `MicaWPF.Lite` 7.1.0 cung cấp Acrylic trên cửa sổ nền không layered. Bounds cửa sổ nền bám Border đang hiển thị; cửa sổ WPF nội dung giữ envelope cố định trong transition. Bỏ dependency build/copy DLL C++.
+- Build Release: 0 lỗi, 0 cảnh báo. 66 kiểm thử core đạt ở lượt trước. Kiểm tra lại sau thay Border: 36 ca alpha, 8 ca không resize HWND nội dung giữa frame, 20 lần đảo chiều, stalled dispatcher, hide/show, opacity fallback và 3 cỡ icon × 4 cạnh đều đạt.
+- `--mica` kiểm tra Acrylic thật (độ tương phản sọc 89.50 → 0.00), chữ/icon nằm trên nền, nền không chặn click, vòng đời hide/show và topmost: đạt. Báo riêng chênh lệch pixel ngoài góc; không coi đó là kiểm thử clipping đạt.
+- **Giới hạn còn tồn tại:** Border.CornerRadius chỉ clip WPF, không clip vật liệu DWM. Pixel ngoài góc vẫn thay đổi 84–171 khi bật blur. `--blur` vẫn giữ assertion nghiêm ngặt và sẽ thất bại tại góc; `--mica` báo `KNOWN DWM LIMIT` cho phần này rồi tiếp tục kiểm tra hành vi khác. Không khẳng định blur bám shape hoàn toàn.
+- Windows trước build 22621 dùng WPF tint không Acrylic. Chưa kiểm tra nhiều màn hình vật lý khác DPI.
+
 # Kết quả kiểm tra — 2026-10-28
 
 ## Sửa blur tràn góc và lệch animation — 2026-11-02

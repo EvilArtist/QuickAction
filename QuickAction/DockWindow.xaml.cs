@@ -59,7 +59,6 @@ public sealed partial class DockWindow : Window
         {
             var hwnd=new WindowInteropHelper(this).Handle;
             HwndSource.FromHwnd(hwnd).AddHook(Hook);
-            UpdateBlur();
             Render(); if(vm.Store.RecoveryMessage!=null) Notify(L10n.T(vm.Store.RecoveryMessage));
         }
         if(new WindowInteropHelper(this).Handle!=IntPtr.Zero) InitializeSource();
@@ -70,7 +69,7 @@ public sealed partial class DockWindow : Window
         Closed+=(_,_)=> { hover.Stop(); collapse.Stop(); tray.Dispose(); trayIcon.Dispose(); vm.Notification-=Notify; vm.Updated-=Refresh; SystemEvents.DisplaySettingsChanged-=DisplayChanged; SystemEvents.UserPreferenceChanged-=PreferencesChanged; };
     }
 
-    private void PreferencesChanged(object sender,UserPreferenceChangedEventArgs e)=>Dispatcher.BeginInvoke(()=> { UpdateBlur(); Render(); });
+    private void PreferencesChanged(object sender,UserPreferenceChangedEventArgs e)=>Dispatcher.BeginInvoke(Render);
     private void DisplayChanged(object? sender,EventArgs e)=>Dispatcher.BeginInvoke(()=> { if(!Forms.Screen.AllScreens.Any(s=>s.DeviceName==vm.Config.Monitor)) { vm.Config.Monitor=Forms.Screen.PrimaryScreen!.DeviceName; vm.Guard(vm.Save); } Render(); });
     private IntPtr Hook(IntPtr hwnd,int message,IntPtr w,IntPtr l,ref bool handled)
     {
@@ -176,11 +175,6 @@ public sealed partial class DockWindow : Window
     {
         surface.Background=SystemParameters.HighContrast?SystemColors.WindowBrush:
             (Brush?)TryFindResource("Brush.DockSurface")??new SolidColorBrush(Color.FromRgb(248,250,255));
-    }
-    private void UpdateBlur()
-    {
-        WindowsServices.EnableBlur(new WindowInteropHelper(this).Handle,
-            WindowsServices.TransparencyEnabled&&!SystemParameters.HighContrast);
     }
     private void Place(double width,double height,bool hideContentAfter)
     {

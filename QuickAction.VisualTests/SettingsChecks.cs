@@ -101,6 +101,12 @@ internal static class SettingsChecks
             if(vm.Config.Theme!=AppTheme.Dark || vm.Store.Load().Theme!=AppTheme.Dark ||
                window.FindResource("Brush.Text") is not SolidColorBrush darkText || darkText.Color!=Color.FromRgb(244,246,251))
                 throw new Exception("Dark theme was not applied and saved immediately");
+            foreach(var checkbox in Preferences().Children.OfType<CheckBox>())
+            {
+                if(checkbox.Foreground is not SolidColorBrush foreground ||
+                   foreground.Color!=Color.FromRgb(244,246,251))
+                    throw new Exception("Dark theme switch label is not using Brush.Text");
+            }
             themes.SelectedIndex=(int)AppTheme.Light; Pump();
             if(vm.Config.Theme!=AppTheme.Light || vm.Store.Load().Theme!=AppTheme.Light ||
                window.FindResource("Brush.Text") is not SolidColorBrush lightText || lightText.Color!=Color.FromRgb(26,31,46))
@@ -187,4 +193,3 @@ internal static class SettingsChecks
         var encoder=new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap)); encoder.Save(output);
     }
 }
-
